@@ -9,8 +9,10 @@ public class SkinSelectionView : View<SkinSelectionView>
     public Button m_BackButton;
 
     [Header("Preview")]
+    public GameObject m_BrushGroundLight;
+    public GameObject m_BrushesPrefab;
+    public int m_IdSkin = 0;
     public Transform m_PreviewRoot;
-    public BrushMainMenu m_PreviewBrush;
 
     [Header("Skin List")]
     public RectTransform m_SkinListContent;
@@ -40,15 +42,14 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (m_BackButton != null)
             m_BackButton.onClick.AddListener(OnBackButton);
 
+        m_IdSkin = m_StatsService != null ? m_StatsService.FavoriteSkin : 0;
+
         BuildSkinList();
 
         if (GameService == null || GameService.m_Skins == null || GameService.m_Skins.Count == 0)
             return;
 
-        m_SelectedIndex = Mathf.Clamp(
-            m_StatsService != null ? m_StatsService.FavoriteSkin : 0,
-            0,
-            GameService.m_Skins.Count - 1);
+        m_SelectedIndex = Mathf.Clamp(m_IdSkin, 0, GameService.m_Skins.Count - 1);
 
         for (int i = 0; i < m_SkinIcons.Count; ++i)
         {
@@ -71,7 +72,7 @@ public class SkinSelectionView : View<SkinSelectionView>
                 m_SkinCells[i].color = i == m_SelectedIndex ? c_SelectedCellColor : c_NormalCellColor;
         }
 
-        ShowPreview(m_SelectedIndex);
+        SetPreview(m_SelectedIndex);
     }
 
     protected override void OnDestroySpecific()
@@ -93,15 +94,42 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (m_SkinItemTemplate == null || m_SkinListContent == null)
             return;
 
+        for (int i = 0; i < m_SkinListContent.childCount; ++i)
+            m_SkinListContent.GetChild(i).gameObject.SetActive(false);
+
+        const int columns = 6;
+        const float cellSize = 120f;
+        const float spacing = 12f;
+
         for (int i = 0; i < c_SkinCount; ++i)
         {
-            Button button = Instantiate(m_SkinItemTemplate, m_SkinListContent);
+            Button button = Instantiate(m_SkinItemTemplate, m_SkinListContent, false);
             button.gameObject.SetActive(true);
             button.name = "SkinItem_" + i.ToString("00");
-            button.transform.localScale = Vector3.one;
+
+            RectTransform rect = button.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.localScale = Vector3.one;
+            rect.sizeDelta = new Vector2(cellSize, cellSize);
+
+            int col = i % columns;
+            int row = i / columns;
+            rect.anchoredPosition = new Vector2(
+                spacing + col * (cellSize + spacing) + cellSize * 0.5f,
+                -(spacing + row * (cellSize + spacing) + cellSize * 0.5f));
 
             Image cell = button.GetComponent<Image>();
             Image icon = button.transform.childCount > 0 ? button.transform.GetChild(0).GetComponent<Image>() : null;
+            if (icon != null)
+            {
+                RectTransform iconRect = icon.rectTransform;
+                iconRect.anchorMin = new Vector2(0.5f, 0.5f);
+                iconRect.anchorMax = new Vector2(0.5f, 0.5f);
+                iconRect.pivot = new Vector2(0.5f, 0.5f);
+                iconRect.sizeDelta = new Vector2(44f, 100f);
+            }
 
             int index = i;
             button.onClick.AddListener(() => SelectSkin(index));
@@ -110,8 +138,6 @@ public class SkinSelectionView : View<SkinSelectionView>
             m_SkinCells.Add(cell);
             m_SkinIcons.Add(icon);
         }
-
-        m_SkinItemTemplate.gameObject.SetActive(false);
     }
 
     private void OnBackButton()
@@ -123,14 +149,22 @@ public class SkinSelectionView : View<SkinSelectionView>
         Transition(false);
     }
 
-    private void ShowPreview(int _Index)
+    protected override void OnGamePhaseChanged(GamePhase _GamePhase)
     {
-        if (m_PreviewBrush == null || GameService == null || GameService.m_Skins == null)
+        base.OnGamePhaseChanged(_GamePhase);
+
+        if (_GamePhase != GamePhase.MAIN_MENU && m_Visible)
+            Transition(false);
+    }
+
+    private void SetPreview(int _Index)
+    {
+        if (m_BrushesPrefab == null || GameService == null || GameService.m_Skins == null)
             return;
         if (_Index < 0 || _Index >= GameService.m_Skins.Count)
             return;
 
-        m_PreviewBrush.Set(GameService.m_Skins[_Index]);
+        m_BrushesPrefab.GetComponent<BrushMainMenu>().Set(GameService.m_Skins[_Index]);
     }
 
     public void SelectSkin(int _Index)
@@ -140,12 +174,16 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (_Index < 0 || _Index >= GameService.m_Skins.Count)
             return;
 
-        m_SelectedIndex = _Index;
+        m_IdSkin = _Index;
+        if (m_IdSkin >= GameService.m_Skins.Count)
+            m_IdSkin = 0;
+
+        m_SelectedIndex = m_IdSkin;
 
         if (m_StatsService != null)
-            m_StatsService.FavoriteSkin = _Index;
+            m_StatsService.FavoriteSkin = m_IdSkin;
 
-        GameService.m_PlayerSkinID = _Index;
+        GameService.m_PlayerSkinID = m_IdSkin;
         GameService.SetColor(GameService.ComputeCurrentPlayerColor(true, 0));
 
         for (int i = 0; i < m_SkinIcons.Count; ++i)
@@ -169,7 +207,7 @@ public class SkinSelectionView : View<SkinSelectionView>
                 m_SkinCells[i].color = i == _Index ? c_SelectedCellColor : c_NormalCellColor;
         }
 
-        ShowPreview(_Index);
+        SetPreview(_Index);
     }
 
     protected override void Update()
