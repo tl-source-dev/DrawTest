@@ -21,6 +21,7 @@ public class MainMenuView : View<MainMenuView>
     public GameObject m_PointsPerRank;
     public RankingView m_RankingView;
     public Text m_LevelText;
+    public Button m_SkinPanelButton;
 
     [Header("Ranks")]
     public string[] m_Ratings;
@@ -38,6 +39,19 @@ public class MainMenuView : View<MainMenuView>
         base.Awake();
 
         m_IdSkin = m_StatsService.FavoriteSkin;
+    }
+
+    public void OnSkinPanelButton()
+    {
+        if (GameService.currentPhase != GamePhase.MAIN_MENU)
+            return;
+
+        SkinSelectionView skinSelectionView = SkinSelectionView.Instance;
+        if (skinSelectionView == null)
+            return;
+
+        Transition(false);
+        skinSelectionView.Transition(true);
     }
 
     public void OnPlayButton()

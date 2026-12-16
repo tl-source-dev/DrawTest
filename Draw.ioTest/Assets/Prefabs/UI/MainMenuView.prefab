@@ -137,7 +137,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &224061934659321234
 RectTransform:
   m_ObjectHideFlags: 0
@@ -18865,6 +18865,7 @@ MonoBehaviour:
   m_PointsPerRank: {fileID: 1179986923556148}
   m_RankingView: {fileID: 114299393393301170}
   m_LevelText: {fileID: 7112460195686423179}
+  m_SkinPanelButton: {fileID: 9209339919253863357}
   m_Ratings:
   - BEGINNER
   - AMATEUR
@@ -24451,9 +24452,9 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 1879199141287384}
+      - m_Target: {fileID: 114863918100999332}
         m_TargetAssemblyTypeName: 
-        m_MethodName: 
+        m_MethodName: OnSkinPanelButton
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}

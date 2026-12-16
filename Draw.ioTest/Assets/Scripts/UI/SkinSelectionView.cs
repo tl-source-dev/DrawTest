@@ -41,6 +41,37 @@ public class SkinSelectionView : View<SkinSelectionView>
             m_BackButton.onClick.AddListener(OnBackButton);
 
         BuildSkinList();
+
+        if (GameService == null || GameService.m_Skins == null || GameService.m_Skins.Count == 0)
+            return;
+
+        m_SelectedIndex = Mathf.Clamp(
+            m_StatsService != null ? m_StatsService.FavoriteSkin : 0,
+            0,
+            GameService.m_Skins.Count - 1);
+
+        for (int i = 0; i < m_SkinIcons.Count; ++i)
+        {
+            bool valid = i < GameService.m_Skins.Count;
+            Image icon = m_SkinIcons[i];
+
+            if (icon != null)
+            {
+                icon.gameObject.SetActive(valid);
+                if (valid)
+                {
+                    SkinData skin = GameService.m_Skins[i];
+                    icon.color = skin != null && skin.Color != null && skin.Color.m_Colors.Count > 0
+                        ? skin.Color.m_Colors[0]
+                        : Color.white;
+                }
+            }
+
+            if (m_SkinCells[i] != null)
+                m_SkinCells[i].color = i == m_SelectedIndex ? c_SelectedCellColor : c_NormalCellColor;
+        }
+
+        ShowPreview(m_SelectedIndex);
     }
 
     protected override void OnDestroySpecific()
@@ -83,52 +114,13 @@ public class SkinSelectionView : View<SkinSelectionView>
         m_SkinItemTemplate.gameObject.SetActive(false);
     }
 
-    public void Open()
-    {
-        Refresh();
-        Transition(true);
-    }
-
-    public void Close()
-    {
-        Transition(false);
-    }
-
     private void OnBackButton()
     {
-        Close();
-    }
+        MainMenuView mainMenuView = MainMenuView.Instance;
+        if (mainMenuView != null)
+            mainMenuView.Transition(true);
 
-    public void Refresh()
-    {
-        if (GameService == null || GameService.m_Skins == null || GameService.m_Skins.Count == 0)
-            return;
-
-        int favorite = m_StatsService != null ? m_StatsService.FavoriteSkin : 0;
-        m_SelectedIndex = Mathf.Clamp(favorite, 0, GameService.m_Skins.Count - 1);
-
-        for (int i = 0; i < m_SkinIcons.Count; ++i)
-        {
-            bool valid = i < GameService.m_Skins.Count;
-            Image icon = m_SkinIcons[i];
-
-            if (icon != null)
-            {
-                icon.gameObject.SetActive(valid);
-                if (valid)
-                {
-                    SkinData skin = GameService.m_Skins[i];
-                    icon.color = skin != null && skin.Color != null && skin.Color.m_Colors.Count > 0
-                        ? skin.Color.m_Colors[0]
-                        : Color.white;
-                }
-            }
-
-            if (m_SkinCells[i] != null)
-                m_SkinCells[i].color = i == m_SelectedIndex ? c_SelectedCellColor : c_NormalCellColor;
-        }
-
-        ShowPreview(m_SelectedIndex);
+        Transition(false);
     }
 
     private void ShowPreview(int _Index)
@@ -156,7 +148,28 @@ public class SkinSelectionView : View<SkinSelectionView>
         GameService.m_PlayerSkinID = _Index;
         GameService.SetColor(GameService.ComputeCurrentPlayerColor(true, 0));
 
-        Refresh();
+        for (int i = 0; i < m_SkinIcons.Count; ++i)
+        {
+            bool valid = i < GameService.m_Skins.Count;
+            Image icon = m_SkinIcons[i];
+
+            if (icon != null)
+            {
+                icon.gameObject.SetActive(valid);
+                if (valid)
+                {
+                    SkinData skin = GameService.m_Skins[i];
+                    icon.color = skin != null && skin.Color != null && skin.Color.m_Colors.Count > 0
+                        ? skin.Color.m_Colors[0]
+                        : Color.white;
+                }
+            }
+
+            if (m_SkinCells[i] != null)
+                m_SkinCells[i].color = i == _Index ? c_SelectedCellColor : c_NormalCellColor;
+        }
+
+        ShowPreview(_Index);
     }
 
     protected override void Update()
