@@ -48,6 +48,15 @@ public class MainMenuView : View<MainMenuView>
         }
     }
 
+    public void OnBoosterButton()
+    {
+        if (GameService.currentPhase == GamePhase.MAIN_MENU)
+        {
+            GameService.SetGameMode(GameMode.BOOSTER);
+            GameService.ChangePhase(GamePhase.LOADING);
+        }
+    }
+
     protected override void OnGamePhaseChanged(GamePhase _GamePhase)
     {
         base.OnGamePhaseChanged(_GamePhase);
