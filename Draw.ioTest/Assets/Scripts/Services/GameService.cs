@@ -14,6 +14,12 @@ public enum GamePhase
     END
 }
 
+public enum GameMode
+{
+    NORMAL,
+    BOOSTER
+}
+
 public class GameService : IGameService
 {
     private const float c_PopPointTeamPadding = 7.5f;
@@ -75,21 +81,27 @@ public class GameService : IGameService
     public List<SkinData> m_Skins { get; set; }
     private List<Color> m_Colors;
     private List<Vector3> m_PopPoints;
-    private List<PowerUpData> m_PowerUps;
+    private List<PowerUpData> m_PowerUps = new List<PowerUpData>();
     private PlayerNameData m_PlayerNameData;
     private List<GameObject> m_Objects; // Powerups and other map objects
     private List<Player> m_OrderedPlayers;
     private Transform m_HumanSpotlight;
 
     private GameConfig m_GameConfig;
+    private LevelsConfig m_LevelsConfig;
+    private GameMode m_GameMode = GameMode.NORMAL;
+    private int m_CurrentLevel = 0;
+    public GameMode gameMode { get { return m_GameMode; } }
+    public int currentLevel { get { return m_CurrentLevel; } }
     private DiContainer m_Container;
     private ISceneEventsService m_SceneEventsService;
-    
+
     [Inject]
     public void Construct(GameConfig gameConfig, IStatsService statsService, IBattleRoyaleService battleRoyaleService,
-        ITerrainService terrainService, DiContainer container, ISceneEventsService sceneEventsService)
+        ITerrainService terrainService, DiContainer container, ISceneEventsService sceneEventsService, LevelsConfig levelsConfig)
     {
         m_GameConfig = gameConfig;
+        m_LevelsConfig = levelsConfig;
         m_StatsService = statsService;
         m_BattleRoyaleService = battleRoyaleService;
         m_TerrainService = terrainService;
@@ -129,8 +141,6 @@ public class GameService : IGameService
         }
 
         m_PlayerNameData = Resources.Load<PlayerNameData>("PlayerNames");
-
-        m_PowerUps = new List<PowerUpData>(Resources.LoadAll<PowerUpData>("PowerUps"));
     }
 
     private void OnAwake()
@@ -195,6 +205,22 @@ public class GameService : IGameService
         LoadingView.Instance.SetTitleColor(humanColor);
     }
 
+    public void SetGameMode(GameMode _GameMode)
+    {
+        m_GameMode = _GameMode;
+
+        if (m_GameMode == GameMode.BOOSTER)
+        {
+            if (PlayerPrefs.HasKey(Constants.c_BoosterLevelSave) == false)
+                PlayerPrefs.SetInt(Constants.c_BoosterLevelSave, 1);
+            m_CurrentLevel = PlayerPrefs.GetInt(Constants.c_BoosterLevelSave, 1);
+        }
+        else
+        {
+            m_CurrentLevel = 0;
+        }
+    }
+
     public void ChangePhase(GamePhase _GamePhase)
     {
         switch (_GamePhase)
@@ -205,6 +231,12 @@ public class GameService : IGameService
                 break;
 
             case GamePhase.LOADING:
+                LevelEntry levelEntry = m_LevelsConfig != null ? m_LevelsConfig.GetLevel(m_CurrentLevel) : null;
+                if (levelEntry != null && levelEntry.m_PowerUps.Count > 0)
+                    m_PowerUps = levelEntry.m_PowerUps;
+                else
+                    m_PowerUps = new List<PowerUpData>(Resources.LoadAll<PowerUpData>("PowerUps"));
+
                 m_LastBrushTime = Time.time;
                 m_LastPowerUpTime = Time.time;
                 m_PowerUpRate = Random.Range(c_MinPowerUpRate, c_MaxPowerUpRate);
@@ -231,7 +263,14 @@ public class GameService : IGameService
                 int playerRank = m_BattleRoyaleService.GetHumanPlayer().m_Rank;
 
                 if (playerRank == 0) // Best, then increase difficulty
+                {
                     rankingScore = 1;
+                    if (m_GameMode == GameMode.BOOSTER)
+                    {
+                        m_CurrentLevel = PlayerPrefs.GetInt(Constants.c_BoosterLevelSave, 1) + 1;
+                        PlayerPrefs.SetInt(Constants.c_BoosterLevelSave, m_CurrentLevel);
+                    }
+                }
                 else if (playerRank >= 2) // Second or third, then stay at same difficulty
                     rankingScore = 0;
 

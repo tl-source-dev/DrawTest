@@ -18,6 +18,7 @@ public static class Constants
 	public const string         c_PlayerNameSave = "Nickname";
 	public const string         c_PlayerXPSave = "XP";
     public const string         c_PlayerLevelSave = "Lvl";
+    public const string         c_BoosterLevelSave = "BoosterLevel";
     public const string         c_VibrationSave = "Vibration";
 
     // Cohorts

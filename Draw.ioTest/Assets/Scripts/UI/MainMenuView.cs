@@ -42,7 +42,10 @@ public class MainMenuView : View<MainMenuView>
     public void OnPlayButton()
     {
         if (GameService.currentPhase == GamePhase.MAIN_MENU)
+        {
+            GameService.SetGameMode(GameMode.NORMAL);
             GameService.ChangePhase(GamePhase.LOADING);
+        }
     }
 
     protected override void OnGamePhaseChanged(GamePhase _GamePhase)

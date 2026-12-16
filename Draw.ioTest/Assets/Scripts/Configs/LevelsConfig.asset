@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_PrefabParentObject: {fileID: 0}
+  m_PrefabInternal: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ef56b1e94786496ba3648630b89cf451, type: 3}
+  m_Name: LevelsConfig
+  m_EditorClassIdentifier: 
+  m_Levels:
+  - m_Name: Level 0 - Play
+    m_PowerUps:
+    - {fileID: 11400000, guid: 707909f05d8274438a62b7a0fec4fa9b, type: 2}
+    - {fileID: 11400000, guid: d0b76c6fa360548088faf3b80e72a6d7, type: 2}
+  - m_Name: Level 1
+    m_PowerUps:
+    - {fileID: 11400000, guid: 707909f05d8274438a62b7a0fec4fa9b, type: 2}
+    - {fileID: 11400000, guid: d0b76c6fa360548088faf3b80e72a6d7, type: 2}
+    - {fileID: 11400000, guid: 47c8cd61a6424492b9340f48244ce809, type: 2}
+    - {fileID: 11400000, guid: beeab436c215459681c58b7b4d77e02d, type: 2}
+  - m_Name: Level 2
+    m_PowerUps:
+    - {fileID: 11400000, guid: 707909f05d8274438a62b7a0fec4fa9b, type: 2}
+    - {fileID: 11400000, guid: d0b76c6fa360548088faf3b80e72a6d7, type: 2}
+    - {fileID: 11400000, guid: 47c8cd61a6424492b9340f48244ce809, type: 2}
+    - {fileID: 11400000, guid: beeab436c215459681c58b7b4d77e02d, type: 2}
+  - m_Name: Level 3
+    m_PowerUps:
+    - {fileID: 11400000, guid: 707909f05d8274438a62b7a0fec4fa9b, type: 2}
+    - {fileID: 11400000, guid: d0b76c6fa360548088faf3b80e72a6d7, type: 2}
+    - {fileID: 11400000, guid: 47c8cd61a6424492b9340f48244ce809, type: 2}
+    - {fileID: 11400000, guid: beeab436c215459681c58b7b4d77e02d, type: 2}
+  - m_Name: Level 4
+    m_PowerUps:
+    - {fileID: 11400000, guid: 707909f05d8274438a62b7a0fec4fa9b, type: 2}
+    - {fileID: 11400000, guid: d0b76c6fa360548088faf3b80e72a6d7, type: 2}
+    - {fileID: 11400000, guid: 47c8cd61a6424492b9340f48244ce809, type: 2}
+    - {fileID: 11400000, guid: beeab436c215459681c58b7b4d77e02d, type: 2}
+  - m_Name: Level 5
+    m_PowerUps:
+    - {fileID: 11400000, guid: 707909f05d8274438a62b7a0fec4fa9b, type: 2}
+    - {fileID: 11400000, guid: d0b76c6fa360548088faf3b80e72a6d7, type: 2}
+    - {fileID: 11400000, guid: 47c8cd61a6424492b9340f48244ce809, type: 2}
+    - {fileID: 11400000, guid: beeab436c215459681c58b7b4d77e02d, type: 2}

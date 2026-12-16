@@ -9,6 +9,7 @@ public class ManagersInstaller : ScriptableObjectInstaller<ManagersInstaller>
     [SerializeField] private RankingConfig m_RankingConfig;
     [SerializeField] private StatsConfig m_StatsConfig;
     [SerializeField] private TerrainConfig m_TerrainConfig;
+    [SerializeField] private LevelsConfig m_LevelsConfig;
 
     
     public override void InstallBindings()
@@ -32,6 +33,7 @@ public class ManagersInstaller : ScriptableObjectInstaller<ManagersInstaller>
     {
         subContainer.Bind<GameService>().AsSingle();
         subContainer.Bind<GameConfig>().FromInstance(m_GameConfig).AsSingle();
+        subContainer.Bind<LevelsConfig>().FromInstance(m_LevelsConfig).AsSingle();
     }
 
     private void InstallRankingManager(DiContainer subContainer)
