@@ -52,6 +52,7 @@ public class MainMenuView : View<MainMenuView>
 
         Transition(false);
         skinSelectionView.Transition(true);
+        skinSelectionView.SetPreviewVisible(true);
     }
 
     public void OnPlayButton()

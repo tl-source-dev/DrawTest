@@ -24,7 +24,7 @@ public class SkinSelectionView : View<SkinSelectionView>
 
     private readonly List<Button> m_SkinButtons = new List<Button>();
     private readonly List<Image> m_SkinCells = new List<Image>();
-    private readonly List<Image> m_SkinIcons = new List<Image>();
+    private readonly List<BrushMainMenu> m_SkinBrushes = new List<BrushMainMenu>();
 
     private IStatsService m_StatsService;
     private int m_SelectedIndex;
@@ -51,27 +51,7 @@ public class SkinSelectionView : View<SkinSelectionView>
 
         m_SelectedIndex = Mathf.Clamp(m_IdSkin, 0, GameService.m_Skins.Count - 1);
 
-        for (int i = 0; i < m_SkinIcons.Count; ++i)
-        {
-            bool valid = i < GameService.m_Skins.Count;
-            Image icon = m_SkinIcons[i];
-
-            if (icon != null)
-            {
-                icon.gameObject.SetActive(valid);
-                if (valid)
-                {
-                    SkinData skin = GameService.m_Skins[i];
-                    icon.color = skin != null && skin.Color != null && skin.Color.m_Colors.Count > 0
-                        ? skin.Color.m_Colors[0]
-                        : Color.white;
-                }
-            }
-
-            if (m_SkinCells[i] != null)
-                m_SkinCells[i].color = i == m_SelectedIndex ? c_SelectedCellColor : c_NormalCellColor;
-        }
-
+        RefreshSkinModels();
         SetPreview(m_SelectedIndex);
     }
 
@@ -121,22 +101,50 @@ public class SkinSelectionView : View<SkinSelectionView>
                 -(spacing + row * (cellSize + spacing) + cellSize * 0.5f));
 
             Image cell = button.GetComponent<Image>();
-            Image icon = button.transform.childCount > 0 ? button.transform.GetChild(0).GetComponent<Image>() : null;
-            if (icon != null)
-            {
-                RectTransform iconRect = icon.rectTransform;
-                iconRect.anchorMin = new Vector2(0.5f, 0.5f);
-                iconRect.anchorMax = new Vector2(0.5f, 0.5f);
-                iconRect.pivot = new Vector2(0.5f, 0.5f);
-                iconRect.sizeDelta = new Vector2(44f, 100f);
-            }
+            BrushMainMenu brush = button.GetComponentInChildren<BrushMainMenu>(true);
 
             int index = i;
             button.onClick.AddListener(() => SelectSkin(index));
 
             m_SkinButtons.Add(button);
             m_SkinCells.Add(cell);
-            m_SkinIcons.Add(icon);
+            m_SkinBrushes.Add(brush);
+        }
+    }
+
+    private void RefreshSkinModels()
+    {
+        if (GameService == null || GameService.m_Skins == null)
+            return;
+
+        for (int i = 0; i < m_SkinButtons.Count; ++i)
+        {
+            bool valid = i < GameService.m_Skins.Count;
+            GameObject brushObject = m_SkinBrushes[i] != null ? m_SkinBrushes[i].gameObject : null;
+            if (brushObject != null)
+            {
+                brushObject.SetActive(valid && m_Visible);
+                if (valid)
+                    m_SkinBrushes[i].Set(GameService.m_Skins[i]);
+            }
+
+            if (m_SkinCells[i] != null)
+                m_SkinCells[i].color = i == m_SelectedIndex ? c_SelectedCellColor : c_NormalCellColor;
+        }
+    }
+
+    public void SetPreviewVisible(bool _Visible)
+    {
+        if (m_BrushGroundLight != null)
+            m_BrushGroundLight.SetActive(_Visible);
+        if (m_BrushesPrefab != null)
+            m_BrushesPrefab.SetActive(_Visible);
+
+        int skinCount = GameService != null && GameService.m_Skins != null ? GameService.m_Skins.Count : 0;
+        for (int i = 0; i < m_SkinBrushes.Count; ++i)
+        {
+            if (m_SkinBrushes[i] != null)
+                m_SkinBrushes[i].gameObject.SetActive(_Visible && i < skinCount);
         }
     }
 
@@ -146,6 +154,7 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (mainMenuView != null)
             mainMenuView.Transition(true);
 
+        SetPreviewVisible(false);
         Transition(false);
     }
 
@@ -154,7 +163,10 @@ public class SkinSelectionView : View<SkinSelectionView>
         base.OnGamePhaseChanged(_GamePhase);
 
         if (_GamePhase != GamePhase.MAIN_MENU && m_Visible)
+        {
+            SetPreviewVisible(false);
             Transition(false);
+        }
     }
 
     private void SetPreview(int _Index)
@@ -186,27 +198,7 @@ public class SkinSelectionView : View<SkinSelectionView>
         GameService.m_PlayerSkinID = m_IdSkin;
         GameService.SetColor(GameService.ComputeCurrentPlayerColor(true, 0));
 
-        for (int i = 0; i < m_SkinIcons.Count; ++i)
-        {
-            bool valid = i < GameService.m_Skins.Count;
-            Image icon = m_SkinIcons[i];
-
-            if (icon != null)
-            {
-                icon.gameObject.SetActive(valid);
-                if (valid)
-                {
-                    SkinData skin = GameService.m_Skins[i];
-                    icon.color = skin != null && skin.Color != null && skin.Color.m_Colors.Count > 0
-                        ? skin.Color.m_Colors[0]
-                        : Color.white;
-                }
-            }
-
-            if (m_SkinCells[i] != null)
-                m_SkinCells[i].color = i == _Index ? c_SelectedCellColor : c_NormalCellColor;
-        }
-
+        RefreshSkinModels();
         SetPreview(_Index);
     }
 
@@ -217,11 +209,14 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (m_PreviewRoot != null)
             m_PreviewRoot.Rotate(Vector3.up, 20f * Time.deltaTime, Space.World);
 
-        for (int i = 0; i < m_SkinIcons.Count; ++i)
+        for (int i = 0; i < m_SkinBrushes.Count; ++i)
         {
-            Image icon = m_SkinIcons[i];
-            if (icon != null && icon.gameObject.activeSelf)
-                icon.rectTransform.Rotate(Vector3.forward, -12f * Time.deltaTime);
+            BrushMainMenu brush = m_SkinBrushes[i];
+            if (brush == null || !brush.gameObject.activeSelf || brush.transform.parent == null)
+                continue;
+            Transform brushRotation = brush.transform.parent;
+            if (brushRotation != null)
+                brushRotation.Rotate(Vector3.up, 20f * Time.deltaTime, Space.World);
         }
     }
 }
