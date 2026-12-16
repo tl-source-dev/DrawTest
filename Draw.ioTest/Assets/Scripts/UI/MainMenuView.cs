@@ -20,6 +20,7 @@ public class MainMenuView : View<MainMenuView>
     public int m_IdSkin = 0;
     public GameObject m_PointsPerRank;
     public RankingView m_RankingView;
+    public Text m_LevelText;
 
     [Header("Ranks")]
     public string[] m_Ratings;
@@ -97,6 +98,15 @@ public class MainMenuView : View<MainMenuView>
             
         m_RankingView.gameObject.SetActive(true);
         m_RankingView.RefreshNormal();
+
+        if (m_LevelText != null)
+        {
+            if (PlayerPrefs.HasKey(Constants.c_BoosterLevelSave) == false)
+                PlayerPrefs.SetInt(Constants.c_BoosterLevelSave, 1);
+
+            int level = PlayerPrefs.GetInt(Constants.c_BoosterLevelSave, 1);
+            m_LevelText.text = "Lvl " + level.ToString("00");
+        }
     }
 
     public void OnSetPlayerName(string _Name)
