@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Rendering;
 using UnityEngine.UI;
 using Zenject;
 
@@ -22,7 +21,7 @@ public class SkinSelectionView : View<SkinSelectionView>
     private const int c_Columns = 3;
     private const float c_Spacing = 20f;
     private const float c_FallbackContentWidth = 1202f;
-    private const string c_StencilMaterialFolder = "Materials/SkinBrushStencil/";
+    private const string c_StencilMaterialFolder = "Materials/SkinBrushStencil";
     private static readonly Color c_SelectedCellColor = new Color(0.45f, 0.32f, 1f, 1f);
     private static readonly Color c_NormalCellColor = new Color(0.16f, 0.14f, 0.28f, 1f);
 
@@ -31,7 +30,6 @@ public class SkinSelectionView : View<SkinSelectionView>
     private readonly List<BrushMainMenu> m_SkinBrushes = new List<BrushMainMenu>();
 
     private ScrollRect m_SkinScrollRect;
-    private Material m_StencilWriterMaterial;
     private static Dictionary<string, Material> s_StencilBrushMaterials;
     private IStatsService m_StatsService;
     private int m_SelectedIndex;
@@ -66,9 +64,6 @@ public class SkinSelectionView : View<SkinSelectionView>
 
         if (m_BackButton != null)
             m_BackButton.onClick.RemoveListener(OnBackButton);
-
-        if (m_StencilWriterMaterial != null)
-            Destroy(m_StencilWriterMaterial);
 
         for (int i = 0; i < m_SkinButtons.Count; ++i)
         {
@@ -189,35 +184,7 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (viewport.GetComponent<RectMask2D>() == null)
             viewport.gameObject.AddComponent<RectMask2D>();
 
-        Image stencilImage = viewport.GetComponent<Image>();
-        if (stencilImage == null)
-            stencilImage = viewport.gameObject.AddComponent<Image>();
-        stencilImage.color = Color.white;
-        stencilImage.raycastTarget = false;
-        stencilImage.material = CreateStencilWriterMaterial();
-
         m_SkinScrollRect = root.GetComponent<ScrollRect>();
-    }
-
-    private Material CreateStencilWriterMaterial()
-    {
-        Shader shader = Shader.Find("UI/Default");
-        if (shader == null)
-            return null;
-
-        Material material = new Material(shader);
-        material.name = "SkinListStencilWriter";
-        material.SetFloat("_Stencil", 1f);
-        material.SetFloat("_StencilComp", (float)CompareFunction.Always);
-        material.SetFloat("_StencilOp", (float)StencilOp.Replace);
-        material.SetFloat("_StencilReadMask", 255f);
-        material.SetFloat("_StencilWriteMask", 1f);
-        material.SetFloat("_ColorMask", 0f);
-        material.SetFloat("_UseUIAlphaClip", 0f);
-        material.DisableKeyword("UNITY_UI_ALPHACLIP");
-        material.renderQueue = 3000;
-        m_StencilWriterMaterial = material;
-        return material;
     }
 
     private void ApplyBrushStencil(BrushMainMenu _Brush)
@@ -233,6 +200,8 @@ public class SkinSelectionView : View<SkinSelectionView>
 
         EnsureStencilBrushMaterials();
 
+        string normalizedBrushName = NormalizeName(brushName);
+
         HashSet<Renderer> tintedRenderers = new HashSet<Renderer>();
         if (brush.m_Renderers != null)
         {
@@ -247,7 +216,7 @@ public class SkinSelectionView : View<SkinSelectionView>
         for (int i = 0; i < renderers.Length; ++i)
         {
             Renderer renderer = renderers[i];
-            string key = brushName + "|" + renderer.gameObject.name;
+            string key = GetBrushPartKey(normalizedBrushName, renderer.gameObject.name);
 
             Material material;
             if (!s_StencilBrushMaterials.TryGetValue(key, out material) || material == null)
@@ -268,19 +237,36 @@ public class SkinSelectionView : View<SkinSelectionView>
             return;
 
         s_StencilBrushMaterials = new Dictionary<string, Material>();
-        LoadStencilBrushMaterial("Brush_1", "Rouleau", "SkinBrushStencil_Brush1_Rouleau");
-        LoadStencilBrushMaterial("Brush_1", "Poignee", "SkinBrushStencil_Brush1_Poignee");
-        LoadStencilBrushMaterial("Brush_1", "Manche", "SkinBrushStencil_Brush1_Manche");
-        LoadStencilBrushMaterial("Brush_4", "Poignee", "SkinBrushStencil_Brush4_Poignee");
-        LoadStencilBrushMaterial("Brush_4", "Poils", "SkinBrushStencil_Brush4_Poils");
-        LoadStencilBrushMaterial("Brush_4", "Manche", "SkinBrushStencil_Brush4_Manche");
+        Material[] materials = Resources.LoadAll<Material>(c_StencilMaterialFolder);
+        for (int i = 0; i < materials.Length; ++i)
+        {
+            Material material = materials[i];
+            string[] parts = material.name.Split('_');
+            if (parts.Length < 3)
+                continue;
+
+            string partName = parts[parts.Length - 1];
+            string brushName = string.Join("_", parts, 1, parts.Length - 2);
+            s_StencilBrushMaterials[GetBrushPartKey(NormalizeName(brushName), partName)] = material;
+        }
     }
 
-    private static void LoadStencilBrushMaterial(string _BrushName, string _PartName, string _MaterialName)
+    private static string GetBrushPartKey(string _NormalizedBrushName, string _PartName)
     {
-        Material material = Resources.Load<Material>(c_StencilMaterialFolder + _MaterialName);
-        if (material != null)
-            s_StencilBrushMaterials[_BrushName + "|" + _PartName] = material;
+        return _NormalizedBrushName + "|" + NormalizeName(_PartName);
+    }
+
+    private static string NormalizeName(string _Name)
+    {
+        char[] buffer = new char[_Name.Length];
+        int length = 0;
+        for (int i = 0; i < _Name.Length; ++i)
+        {
+            char c = char.ToLowerInvariant(_Name[i]);
+            if (char.IsLetterOrDigit(c))
+                buffer[length++] = c;
+        }
+        return new string(buffer, 0, length);
     }
 
     private void RefreshSkinCells()
