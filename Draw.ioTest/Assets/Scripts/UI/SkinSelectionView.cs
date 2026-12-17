@@ -423,7 +423,7 @@ public class SkinSelectionView : View<SkinSelectionView>
         base.Update();
 
         if (m_PreviewRoot != null)
-            m_PreviewRoot.Rotate(Vector3.up, 20f * Time.deltaTime, Space.World);
+            m_PreviewRoot.RotateAround(m_PreviewRoot.position, m_PreviewRoot.up, Time.deltaTime * 20f);
 
         for (int i = 0; i < m_SkinBrushes.Count; ++i)
         {
@@ -432,7 +432,7 @@ public class SkinSelectionView : View<SkinSelectionView>
                 continue;
             Transform brushRotation = brush.transform.parent;
             if (brushRotation != null)
-                brushRotation.Rotate(Vector3.up, 20f * Time.deltaTime, Space.World);
+                brushRotation.RotateAround(brushRotation.position, brushRotation.up, Time.deltaTime * 20f);
         }
     }
 }
