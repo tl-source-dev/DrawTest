@@ -23,6 +23,12 @@ public class MainMenuView : View<MainMenuView>
     public Text m_LevelText;
     public Button m_SkinPanelButton;
 
+    [Header("Debug")]
+    public Button m_DebugButton;
+    public Button m_BoosterButton;
+    public GameObject m_BrushSelect;
+    public GameObject m_BrushRotation;
+
     [Header("Ranks")]
     public string[] m_Ratings;
 
@@ -38,7 +44,60 @@ public class MainMenuView : View<MainMenuView>
     {
         base.Awake();
 
+        if (m_DebugButton != null)
+            m_DebugButton.onClick.AddListener(OnDebugButton);
+
         m_IdSkin = m_StatsService.FavoriteSkin;
+    }
+
+    protected override void OnDestroySpecific()
+    {
+        base.OnDestroySpecific();
+
+        if (m_DebugButton != null)
+            m_DebugButton.onClick.RemoveListener(OnDebugButton);
+    }
+
+    public void OnDebugButton()
+    {
+        if (GameService.currentPhase != GamePhase.MAIN_MENU)
+            return;
+
+        DebugView debugView = DebugView.Instance;
+        if (debugView == null)
+            return;
+
+        Transition(false);
+        debugView.Transition(true);
+        SetBrushSelectModelVisible(false);
+    }
+
+    public void SetBrushSelectModelVisible(bool _Visible)
+    {
+        if (m_BrushRotation != null)
+            m_BrushRotation.SetActive(_Visible);
+    }
+
+    public void SyncSelectedSkin()
+    {
+        if (GameService == null || GameService.m_Skins == null || GameService.m_Skins.Count == 0)
+            return;
+
+        m_IdSkin = Mathf.Clamp(m_StatsService.FavoriteSkin, 0, GameService.m_Skins.Count - 1);
+    }
+
+    public void SetBoosterButtonVisible(bool _Visible)
+    {
+        if (m_BoosterButton != null)
+            m_BoosterButton.gameObject.SetActive(_Visible);
+    }
+
+    public void SetSkinMenuVisible(bool _Visible)
+    {
+        if (m_BrushSelect != null)
+            m_BrushSelect.SetActive(!_Visible);
+        if (m_SkinPanelButton != null)
+            m_SkinPanelButton.gameObject.SetActive(_Visible);
     }
 
     public void OnSkinPanelButton()
@@ -53,6 +112,7 @@ public class MainMenuView : View<MainMenuView>
         Transition(false);
         skinSelectionView.Transition(true);
         skinSelectionView.SetPreviewVisible(true);
+        SetBrushSelectModelVisible(false);
     }
 
     public void OnPlayButton()
@@ -81,13 +141,15 @@ public class MainMenuView : View<MainMenuView>
         {
             case GamePhase.MAIN_MENU:
                 m_BrushGroundLight.SetActive(true);
+                SyncSelectedSkin();
+                SetBrushSelectModelVisible(true);
                 Transition(true);
                 break;
 
             case GamePhase.LOADING:
                 m_BrushGroundLight.SetActive(false);
-
-                    m_BrushesPrefab.SetActive(false);
+                SetBrushSelectModelVisible(false);
+                m_BrushesPrefab.SetActive(false);
 
                 if (m_Visible)
                     Transition(false);
@@ -114,14 +176,19 @@ public class MainMenuView : View<MainMenuView>
         m_RankingView.gameObject.SetActive(true);
         m_RankingView.RefreshNormal();
 
-        if (m_LevelText != null)
-        {
-            if (PlayerPrefs.HasKey(Constants.c_BoosterLevelSave) == false)
-                PlayerPrefs.SetInt(Constants.c_BoosterLevelSave, 1);
+        if (PlayerPrefs.HasKey(Constants.c_BoosterLevelSave) == false)
+            PlayerPrefs.SetInt(Constants.c_BoosterLevelSave, 1);
 
-            int level = PlayerPrefs.GetInt(Constants.c_BoosterLevelSave, 1);
-            m_LevelText.text = "Lvl " + level.ToString("00");
-        }
+        RefreshBoosterLevelText();
+    }
+
+    public void RefreshBoosterLevelText()
+    {
+        if (m_LevelText == null)
+            return;
+
+        int level = PlayerPrefs.GetInt(Constants.c_BoosterLevelSave, 1);
+        m_LevelText.text = "Lvl " + level.ToString("00");
     }
 
     public void OnSetPlayerName(string _Name)
@@ -156,8 +223,7 @@ public class MainMenuView : View<MainMenuView>
         if (m_IdSkin >= GameService.m_Skins.Count)
             m_IdSkin = 0;
         GameService.m_PlayerSkinID = m_IdSkin;
-        int favoriteSkin = Mathf.Min(m_StatsService.FavoriteSkin, GameService.m_Skins.Count - 1);
-        m_BrushesPrefab.GetComponent<BrushMainMenu>().Set(GameService.m_Skins[favoriteSkin]);
+        m_BrushesPrefab.GetComponent<BrushMainMenu>().Set(GameService.m_Skins[m_IdSkin]);
         m_StatsService.FavoriteSkin = m_IdSkin;
         GameService.SetColor(GameService.ComputeCurrentPlayerColor(true, 0));
     }

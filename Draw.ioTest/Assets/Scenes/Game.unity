@@ -2218,6 +2218,7 @@ RectTransform:
   - {fileID: 1345689811}
   - {fileID: 1086145442}
   - {fileID: 990000002}
+  - {fileID: 990000004}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -2629,6 +2630,40 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 9000000000000000002, guid: 8a06114a38a9420d838e014c55bfc9c8,
     type: 3}
   m_PrefabInstance: {fileID: 990000001}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1001 &990000003
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1393614798}
+    m_Modifications:
+    - target: {fileID: 9000000000000000003, guid: c7e3a91d5f0b4a28b6d3f9c1e2a47056,
+        type: 3}
+      propertyPath: m_Alpha
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9000000000000000003, guid: c7e3a91d5f0b4a28b6d3f9c1e2a47056,
+        type: 3}
+      propertyPath: m_Interactable
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9000000000000000003, guid: c7e3a91d5f0b4a28b6d3f9c1e2a47056,
+        type: 3}
+      propertyPath: m_BlocksRaycasts
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: c7e3a91d5f0b4a28b6d3f9c1e2a47056, type: 3}
+--- !u!224 &990000004 stripped
+RectTransform:
+  m_CorrespondingSourceObject: {fileID: 9000000000000000002, guid: c7e3a91d5f0b4a28b6d3f9c1e2a47056,
+    type: 3}
+  m_PrefabInstance: {fileID: 990000003}
   m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
