@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DG.Tweening;
 using UnityEngine;
 using UnityEngine.UI;
 using Zenject;
@@ -16,9 +17,13 @@ public class SkinSelectionView : View<SkinSelectionView>
     [Header("Skin List")]
     public RectTransform m_SkinListContent;
     public Button m_SkinItemTemplate;
+    public Sprite m_StarSprite;
 
     private const int c_SkinCount = 12;
     private const int c_Columns = 3;
+    private const int c_BurstStarCount = 12;
+    private const int c_StarPoolSize = 36;
+    private const float c_StarSize = 36f;
     private const float c_Spacing = 20f;
     private const float c_FallbackContentWidth = 1202f;
     private const string c_StencilMaterialFolder = "Materials/SkinBrushStencil";
@@ -28,6 +33,9 @@ public class SkinSelectionView : View<SkinSelectionView>
     private readonly List<Button> m_SkinButtons = new List<Button>();
     private readonly List<Image> m_SkinCells = new List<Image>();
     private readonly List<BrushMainMenu> m_SkinBrushes = new List<BrushMainMenu>();
+    private readonly List<Vector2> m_CellPositions = new List<Vector2>();
+    private readonly List<Image> m_StarPool = new List<Image>();
+    private int m_StarCursor;
 
     private ScrollRect m_SkinScrollRect;
     private static Dictionary<string, Material> s_StencilBrushMaterials;
@@ -126,6 +134,7 @@ public class SkinSelectionView : View<SkinSelectionView>
         m_SkinButtons.Clear();
         m_SkinCells.Clear();
         m_SkinBrushes.Clear();
+        m_CellPositions.Clear();
 
         for (int i = 0; i < m_SkinListContent.childCount; ++i)
             m_SkinListContent.GetChild(i).gameObject.SetActive(false);
@@ -152,9 +161,11 @@ public class SkinSelectionView : View<SkinSelectionView>
 
             int col = i % c_Columns;
             int row = i / c_Columns;
-            rect.anchoredPosition = new Vector2(
+            Vector2 targetPos = new Vector2(
                 startX + col * (cellSize + c_Spacing),
                 -(c_Spacing + row * (cellSize + c_Spacing) + cellSize * 0.5f));
+            rect.anchoredPosition = targetPos;
+            m_CellPositions.Add(targetPos);
 
             Image cell = button.GetComponent<Image>();
             BrushMainMenu brush = button.GetComponentInChildren<BrushMainMenu>(true);
@@ -314,12 +325,16 @@ public class SkinSelectionView : View<SkinSelectionView>
 
         if (_Visible)
         {
+            EnsureStarPool();
             TryBuildSkinList();
             SyncSelectedSkin();
             ScrollToSelectedSkin();
+            PlayCellEntrance();
         }
         else
         {
+            StopCellTweens();
+            DestroyStarPool();
             UpdateSkinButtonsActive(false);
         }
     }
@@ -406,16 +421,146 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (_Index < 0 || _Index >= GameService.m_Skins.Count)
             return;
 
+        bool sameSkin = _Index == m_SelectedIndex;
+        BrushMainMenu previewBrush = m_BrushesPrefab != null ? m_BrushesPrefab.GetComponent<BrushMainMenu>() : null;
+        bool previewReady = previewBrush != null && previewBrush.m_Current != null;
+
         m_SelectedIndex = _Index;
 
         if (m_StatsService != null)
             m_StatsService.FavoriteSkin = m_SelectedIndex;
 
         GameService.m_PlayerSkinID = m_SelectedIndex;
-        GameService.SetColor(GameService.ComputeCurrentPlayerColor(true, 0));
+
+        if (!sameSkin || !previewReady)
+        {
+            GameService.SetColor(GameService.ComputeCurrentPlayerColor(true, 0));
+            SetPreview(_Index);
+        }
 
         RefreshSkinCells();
-        SetPreview(_Index);
+        PlaySelectionBurst(_Index);
+    }
+
+    private void PlayCellEntrance()
+    {
+        for (int i = 0; i < m_SkinButtons.Count; ++i)
+        {
+            Button button = m_SkinButtons[i];
+            if (button == null || i >= m_CellPositions.Count)
+                continue;
+
+            RectTransform rect = button.GetComponent<RectTransform>();
+            Vector2 target = m_CellPositions[i];
+
+            rect.DOKill();
+            button.transform.DOKill();
+
+            rect.anchoredPosition = target + new Vector2(0f, -40f);
+            button.transform.localScale = Vector3.one * 0.8f;
+
+            float delay = i * 0.035f;
+            rect.DOAnchorPos(target, 0.4f).SetDelay(delay).SetEase(Ease.OutBack);
+            button.transform.DOScale(Vector3.one, 0.4f).SetDelay(delay).SetEase(Ease.OutBack);
+        }
+    }
+
+    private void StopCellTweens()
+    {
+        for (int i = 0; i < m_SkinButtons.Count; ++i)
+        {
+            if (m_SkinButtons[i] == null)
+                continue;
+            m_SkinButtons[i].GetComponent<RectTransform>().DOKill();
+            m_SkinButtons[i].transform.DOKill();
+        }
+    }
+
+    private void EnsureStarPool()
+    {
+        if (m_StarPool.Count > 0 || m_StarSprite == null || m_SkinListContent == null)
+            return;
+
+        for (int i = 0; i < c_StarPoolSize; ++i)
+        {
+            GameObject star = new GameObject("SelectionStar", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+            star.transform.SetParent(m_SkinListContent, false);
+
+            RectTransform rect = (RectTransform)star.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(c_StarSize, c_StarSize);
+
+            Image image = star.GetComponent<Image>();
+            image.sprite = m_StarSprite;
+            image.raycastTarget = false;
+            star.SetActive(false);
+
+            m_StarPool.Add(image);
+        }
+        m_StarCursor = 0;
+    }
+
+    private void DestroyStarPool()
+    {
+        for (int i = 0; i < m_StarPool.Count; ++i)
+        {
+            if (m_StarPool[i] != null)
+                Destroy(m_StarPool[i].gameObject);
+        }
+        m_StarPool.Clear();
+        m_StarCursor = 0;
+    }
+
+    private void PlaySelectionBurst(int _Index)
+    {
+        if (m_StarSprite == null || _Index < 0 || _Index >= m_SkinButtons.Count)
+            return;
+
+        Button cell = m_SkinButtons[_Index];
+        if (cell == null)
+            return;
+
+        EnsureStarPool();
+        if (m_StarPool.Count == 0)
+            return;
+
+        Color color = GameService != null && GameService.m_Skins != null && _Index < GameService.m_Skins.Count
+            ? GameService.m_Skins[_Index].Color.m_Colors[0]
+            : c_SelectedCellColor;
+        Color bright = Color.Lerp(color, Color.white, 0.35f);
+        Color transparent = new Color(bright.r, bright.g, bright.b, 0f);
+        Vector2 center = ((RectTransform)cell.transform).anchoredPosition;
+
+        for (int i = 0; i < c_BurstStarCount; ++i)
+        {
+            Image image = m_StarPool[m_StarCursor];
+            m_StarCursor = (m_StarCursor + 1) % m_StarPool.Count;
+
+            GameObject star = image.gameObject;
+            RectTransform rect = (RectTransform)image.transform;
+            rect.DOKill();
+            image.DOKill();
+
+            star.SetActive(true);
+            rect.anchoredPosition = center;
+            rect.localRotation = Quaternion.identity;
+            rect.localScale = Vector3.one * 0.2f;
+            image.color = bright;
+
+            float angle = i * (360f / c_BurstStarCount) + Random.Range(-18f, 18f);
+            Vector2 dir = new Vector2(Mathf.Cos(angle * Mathf.Deg2Rad), Mathf.Sin(angle * Mathf.Deg2Rad));
+            float distance = Random.Range(100f, 180f);
+
+            float duration = 0.65f + Random.Range(0f, 0.15f);
+            rect.DOAnchorPos(center + dir * distance, duration).SetEase(Ease.OutQuad);
+            rect.DORotate(new Vector3(0f, 0f, Random.Range(-180f, 180f)), duration).SetEase(Ease.OutCubic);
+            image.DOColor(transparent, duration).SetEase(Ease.InQuad).OnComplete(() => star.SetActive(false));
+
+            Sequence scaleSeq = DOTween.Sequence();
+            scaleSeq.Append(rect.DOScale(Vector3.one * 1.3f, 0.16f).SetEase(Ease.OutBack));
+            scaleSeq.Append(rect.DOScale(Vector3.zero, duration - 0.16f).SetEase(Ease.InQuad));
+        }
     }
 
     protected override void Update()

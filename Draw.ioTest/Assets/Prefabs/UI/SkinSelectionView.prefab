@@ -76,6 +76,7 @@ MonoBehaviour:
   m_PreviewRoot: {fileID: 9000000000000000054}
   m_SkinListContent: {fileID: 9000000000000000072}
   m_SkinItemTemplate: {fileID: 9000000000000001004}
+  m_StarSprite: {fileID: 21300000, guid: 8ee627aa5dae04af6b565a38f0f93e84, type: 3}
 --- !u!1 &9000000000000000011
 GameObject:
   m_ObjectHideFlags: 0
