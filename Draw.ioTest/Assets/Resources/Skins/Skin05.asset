@@ -12,4 +12,4 @@ MonoBehaviour:
   m_Name: Skin05
   m_EditorClassIdentifier: Assembly-CSharp::SkinDatas
   Color: {fileID: 11400000, guid: d56d59878ff514477a1523459c482b23, type: 2}
-  Brush: {fileID: 11400000, guid: efeaa1ffb6e62475c9e04a0b60b7755e, type: 2}
+  Brush: {fileID: 11400000, guid: e848f987341224b059f1a00b0f2e53c3, type: 2}
