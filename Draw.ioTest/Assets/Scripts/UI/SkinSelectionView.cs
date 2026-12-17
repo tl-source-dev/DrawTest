@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 using Zenject;
 
@@ -21,6 +22,7 @@ public class SkinSelectionView : View<SkinSelectionView>
     private const int c_Columns = 3;
     private const float c_Spacing = 20f;
     private const float c_FallbackContentWidth = 1202f;
+    private const float c_BrushBrightness = 0.785f;
     private static readonly Color c_SelectedCellColor = new Color(0.45f, 0.32f, 1f, 1f);
     private static readonly Color c_NormalCellColor = new Color(0.16f, 0.14f, 0.28f, 1f);
 
@@ -29,6 +31,8 @@ public class SkinSelectionView : View<SkinSelectionView>
     private readonly List<BrushMainMenu> m_SkinBrushes = new List<BrushMainMenu>();
 
     private ScrollRect m_SkinScrollRect;
+    private Material m_StencilWriterMaterial;
+    private Dictionary<string, Material> m_BrushStencilMaterials;
     private IStatsService m_StatsService;
     private int m_SelectedIndex;
     private float m_CellSize;
@@ -63,8 +67,17 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (m_BackButton != null)
             m_BackButton.onClick.RemoveListener(OnBackButton);
 
-        if (m_SkinScrollRect != null)
-            m_SkinScrollRect.onValueChanged.RemoveListener(OnSkinListScrolled);
+        if (m_StencilWriterMaterial != null)
+            Destroy(m_StencilWriterMaterial);
+        if (m_BrushStencilMaterials != null)
+        {
+            foreach (KeyValuePair<string, Material> pair in m_BrushStencilMaterials)
+            {
+                if (pair.Value != null)
+                    Destroy(pair.Value);
+            }
+            m_BrushStencilMaterials.Clear();
+        }
 
         for (int i = 0; i < m_SkinButtons.Count; ++i)
         {
@@ -168,7 +181,10 @@ public class SkinSelectionView : View<SkinSelectionView>
             m_SkinBrushes.Add(brush);
 
             if (i < skinCount && brush != null)
+            {
                 brush.Set(GameService.m_Skins[i]);
+                ApplyBrushStencil(brush);
+            }
         }
     }
 
@@ -182,46 +198,98 @@ public class SkinSelectionView : View<SkinSelectionView>
         if (viewport.GetComponent<RectMask2D>() == null)
             viewport.gameObject.AddComponent<RectMask2D>();
 
+        Image stencilImage = viewport.GetComponent<Image>();
+        if (stencilImage == null)
+            stencilImage = viewport.gameObject.AddComponent<Image>();
+        stencilImage.color = Color.white;
+        stencilImage.raycastTarget = false;
+        stencilImage.material = CreateStencilWriterMaterial();
+
         m_SkinScrollRect = root.GetComponent<ScrollRect>();
-        if (m_SkinScrollRect == null)
-            return;
-
-        m_SkinScrollRect.onValueChanged.AddListener(OnSkinListScrolled);
     }
 
-    private void OnSkinListScrolled(Vector2 _NormalizedPosition)
+    private Material CreateStencilWriterMaterial()
     {
-        UpdateBrushVisibility();
+        Shader shader = Shader.Find("UI/Default");
+        if (shader == null)
+            return null;
+
+        Material material = new Material(shader);
+        material.name = "SkinListStencilWriter";
+        material.SetFloat("_Stencil", 1f);
+        material.SetFloat("_StencilComp", (float)CompareFunction.Always);
+        material.SetFloat("_StencilOp", (float)StencilOp.Replace);
+        material.SetFloat("_StencilReadMask", 255f);
+        material.SetFloat("_StencilWriteMask", 1f);
+        material.SetFloat("_ColorMask", 0f);
+        material.SetFloat("_UseUIAlphaClip", 0f);
+        material.DisableKeyword("UNITY_UI_ALPHACLIP");
+        material.renderQueue = 3000;
+        m_StencilWriterMaterial = material;
+        return material;
     }
 
-    private void UpdateBrushVisibility()
+    private void ApplyBrushStencil(BrushMainMenu _Brush)
     {
-        if (m_SkinListContent == null || m_SkinListContent.parent == null)
+        Renderer[] renderers = _Brush.GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length == 0)
             return;
 
-        RectTransform viewport = m_SkinListContent.parent as RectTransform;
-        if (viewport == null)
+        Shader stencilShader = Shader.Find("SkinSelection/BrushStencil");
+        if (stencilShader == null)
             return;
 
-        float viewportHeight = viewport.rect.height;
-        float contentOffset = m_SkinListContent.anchoredPosition.y;
-        int skinCount = Mathf.Min(m_SkinButtons.Count, GetAvailableSkinCount());
-
-        for (int i = 0; i < m_SkinButtons.Count; ++i)
+        HashSet<Renderer> tintedRenderers = new HashSet<Renderer>();
+        Brush brush = _Brush.GetComponentInChildren<Brush>(true);
+        if (brush != null && brush.m_Renderers != null)
         {
-            if (m_SkinBrushes[i] == null)
-                continue;
-
-            bool inView = false;
-            if (i < skinCount)
+            for (int i = 0; i < brush.m_Renderers.Count; ++i)
             {
-                RectTransform cell = m_SkinButtons[i].transform as RectTransform;
-                float half = cell.rect.height * 0.5f;
-                float y = contentOffset + cell.anchoredPosition.y;
-                inView = y + half <= 0f && y - half >= -viewportHeight;
+                if (brush.m_Renderers[i] != null)
+                    tintedRenderers.Add(brush.m_Renderers[i]);
+            }
+        }
+
+        if (m_BrushStencilMaterials == null)
+            m_BrushStencilMaterials = new Dictionary<string, Material>();
+
+        for (int i = 0; i < renderers.Length; ++i)
+        {
+            Renderer renderer = renderers[i];
+            bool tinted = tintedRenderers.Contains(renderer);
+            string key = renderer.gameObject.name;
+
+            Material material;
+            if (!m_BrushStencilMaterials.TryGetValue(key, out material) || material == null)
+            {
+                Material source = renderer.sharedMaterial;
+                material = new Material(stencilShader);
+                material.name = "SkinListBrushStencil_" + key;
+                material.enableInstancing = true;
+
+                if (source != null && source.HasProperty("_MainTex"))
+                    material.SetTexture("_MainTex", source.GetTexture("_MainTex"));
+
+                if (source != null && source.HasProperty("_Color"))
+                    material.SetColor("_Color", tinted ? Color.white : source.GetColor("_Color"));
+                else
+                    material.SetColor("_Color", Color.white);
+
+                material.SetFloat("_Stencil", 1f);
+                material.SetFloat("_StencilComp", (float)CompareFunction.Equal);
+                material.SetFloat("_StencilOp", (float)StencilOp.Keep);
+                material.SetFloat("_StencilReadMask", 1f);
+                material.SetFloat("_StencilWriteMask", 0f);
+                material.SetFloat("_Brightness", c_BrushBrightness);
+                material.renderQueue = 3001;
+
+                m_BrushStencilMaterials[key] = material;
             }
 
-            m_SkinBrushes[i].gameObject.SetActive(m_SkinButtons[i].gameObject.activeSelf && inView);
+            renderer.sharedMaterial = material;
+
+            if (!tinted)
+                renderer.SetPropertyBlock(null);
         }
     }
 
@@ -232,7 +300,6 @@ public class SkinSelectionView : View<SkinSelectionView>
 
         UpdateSkinButtonsActive(m_Visible);
         UpdateSelectionColors();
-        UpdateBrushVisibility();
     }
 
     private void UpdateSkinButtonsActive(bool _Visible)
@@ -240,8 +307,12 @@ public class SkinSelectionView : View<SkinSelectionView>
         int skinCount = GetAvailableSkinCount();
         for (int i = 0; i < m_SkinButtons.Count; ++i)
         {
+            bool active = _Visible && i < skinCount;
+
             if (m_SkinButtons[i] != null)
-                m_SkinButtons[i].gameObject.SetActive(_Visible && i < skinCount);
+                m_SkinButtons[i].gameObject.SetActive(active);
+            if (m_SkinBrushes[i] != null)
+                m_SkinBrushes[i].gameObject.SetActive(active);
         }
     }
 
@@ -275,8 +346,6 @@ public class SkinSelectionView : View<SkinSelectionView>
         {
             UpdateSkinButtonsActive(false);
         }
-
-        UpdateBrushVisibility();
     }
 
     private void ScrollToSelectedSkin()
