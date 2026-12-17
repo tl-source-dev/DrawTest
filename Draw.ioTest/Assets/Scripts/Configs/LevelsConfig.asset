@@ -3,8 +3,9 @@
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
-  m_PrefabParentObject: {fileID: 0}
-  m_PrefabInternal: {fileID: 0}
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
@@ -18,8 +19,6 @@ MonoBehaviour:
     - {fileID: 11400000, guid: d0b76c6fa360548088faf3b80e72a6d7, type: 2}
   - m_Name: Level 1
     m_PowerUps:
-    - {fileID: 11400000, guid: 707909f05d8274438a62b7a0fec4fa9b, type: 2}
-    - {fileID: 11400000, guid: d0b76c6fa360548088faf3b80e72a6d7, type: 2}
     - {fileID: 11400000, guid: 47c8cd61a6424492b9340f48244ce809, type: 2}
     - {fileID: 11400000, guid: beeab436c215459681c58b7b4d77e02d, type: 2}
   - m_Name: Level 2
