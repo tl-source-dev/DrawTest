@@ -22,7 +22,7 @@ public class SkinSelectionView : View<SkinSelectionView>
     private const int c_Columns = 3;
     private const float c_Spacing = 20f;
     private const float c_FallbackContentWidth = 1202f;
-    private const float c_BrushBrightness = 0.785f;
+    private const string c_StencilMaterialFolder = "Materials/SkinBrushStencil/";
     private static readonly Color c_SelectedCellColor = new Color(0.45f, 0.32f, 1f, 1f);
     private static readonly Color c_NormalCellColor = new Color(0.16f, 0.14f, 0.28f, 1f);
 
@@ -32,7 +32,7 @@ public class SkinSelectionView : View<SkinSelectionView>
 
     private ScrollRect m_SkinScrollRect;
     private Material m_StencilWriterMaterial;
-    private Dictionary<string, Material> m_BrushStencilMaterials;
+    private static Dictionary<string, Material> s_StencilBrushMaterials;
     private IStatsService m_StatsService;
     private int m_SelectedIndex;
     private float m_CellSize;
@@ -69,15 +69,6 @@ public class SkinSelectionView : View<SkinSelectionView>
 
         if (m_StencilWriterMaterial != null)
             Destroy(m_StencilWriterMaterial);
-        if (m_BrushStencilMaterials != null)
-        {
-            foreach (KeyValuePair<string, Material> pair in m_BrushStencilMaterials)
-            {
-                if (pair.Value != null)
-                    Destroy(pair.Value);
-            }
-            m_BrushStencilMaterials.Clear();
-        }
 
         for (int i = 0; i < m_SkinButtons.Count; ++i)
         {
@@ -231,17 +222,19 @@ public class SkinSelectionView : View<SkinSelectionView>
 
     private void ApplyBrushStencil(BrushMainMenu _Brush)
     {
-        Renderer[] renderers = _Brush.GetComponentsInChildren<Renderer>(true);
-        if (renderers.Length == 0)
+        Brush brush = _Brush.GetComponentInChildren<Brush>(true);
+        if (brush == null)
             return;
 
-        Shader stencilShader = Shader.Find("SkinSelection/BrushStencil");
-        if (stencilShader == null)
-            return;
+        string brushName = brush.gameObject.name;
+        int cloneIndex = brushName.IndexOf("(Clone)");
+        if (cloneIndex >= 0)
+            brushName = brushName.Substring(0, cloneIndex).TrimEnd();
+
+        EnsureStencilBrushMaterials();
 
         HashSet<Renderer> tintedRenderers = new HashSet<Renderer>();
-        Brush brush = _Brush.GetComponentInChildren<Brush>(true);
-        if (brush != null && brush.m_Renderers != null)
+        if (brush.m_Renderers != null)
         {
             for (int i = 0; i < brush.m_Renderers.Count; ++i)
             {
@@ -250,47 +243,44 @@ public class SkinSelectionView : View<SkinSelectionView>
             }
         }
 
-        if (m_BrushStencilMaterials == null)
-            m_BrushStencilMaterials = new Dictionary<string, Material>();
-
+        Renderer[] renderers = _Brush.GetComponentsInChildren<Renderer>(true);
         for (int i = 0; i < renderers.Length; ++i)
         {
             Renderer renderer = renderers[i];
-            bool tinted = tintedRenderers.Contains(renderer);
-            string key = renderer.gameObject.name;
+            string key = brushName + "|" + renderer.gameObject.name;
 
             Material material;
-            if (!m_BrushStencilMaterials.TryGetValue(key, out material) || material == null)
-            {
-                Material source = renderer.sharedMaterial;
-                material = new Material(stencilShader);
-                material.name = "SkinListBrushStencil_" + key;
-                material.enableInstancing = true;
+            if (!s_StencilBrushMaterials.TryGetValue(key, out material) || material == null)
+                continue;
 
-                if (source != null && source.HasProperty("_MainTex"))
-                    material.SetTexture("_MainTex", source.GetTexture("_MainTex"));
-
-                if (source != null && source.HasProperty("_Color"))
-                    material.SetColor("_Color", tinted ? Color.white : source.GetColor("_Color"));
-                else
-                    material.SetColor("_Color", Color.white);
-
-                material.SetFloat("_Stencil", 1f);
-                material.SetFloat("_StencilComp", (float)CompareFunction.Equal);
-                material.SetFloat("_StencilOp", (float)StencilOp.Keep);
-                material.SetFloat("_StencilReadMask", 1f);
-                material.SetFloat("_StencilWriteMask", 0f);
-                material.SetFloat("_Brightness", c_BrushBrightness);
-                material.renderQueue = 3001;
-
-                m_BrushStencilMaterials[key] = material;
-            }
+            bool tinted = tintedRenderers.Contains(renderer);
 
             renderer.sharedMaterial = material;
 
             if (!tinted)
                 renderer.SetPropertyBlock(null);
         }
+    }
+
+    private static void EnsureStencilBrushMaterials()
+    {
+        if (s_StencilBrushMaterials != null)
+            return;
+
+        s_StencilBrushMaterials = new Dictionary<string, Material>();
+        LoadStencilBrushMaterial("Brush_1", "Rouleau", "SkinBrushStencil_Brush1_Rouleau");
+        LoadStencilBrushMaterial("Brush_1", "Poignee", "SkinBrushStencil_Brush1_Poignee");
+        LoadStencilBrushMaterial("Brush_1", "Manche", "SkinBrushStencil_Brush1_Manche");
+        LoadStencilBrushMaterial("Brush_4", "Poignee", "SkinBrushStencil_Brush4_Poignee");
+        LoadStencilBrushMaterial("Brush_4", "Poils", "SkinBrushStencil_Brush4_Poils");
+        LoadStencilBrushMaterial("Brush_4", "Manche", "SkinBrushStencil_Brush4_Manche");
+    }
+
+    private static void LoadStencilBrushMaterial(string _BrushName, string _PartName, string _MaterialName)
+    {
+        Material material = Resources.Load<Material>(c_StencilMaterialFolder + _MaterialName);
+        if (material != null)
+            s_StencilBrushMaterials[_BrushName + "|" + _PartName] = material;
     }
 
     private void RefreshSkinCells()
